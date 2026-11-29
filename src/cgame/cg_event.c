@@ -132,31 +132,27 @@ static ID_INLINE char CG_ColorCharFromFloat(float val)
  * @param[in] ci
  * @param[in] color As spectator : 1st index is axis color, 2nd index is team kill color, 3rd is allies colors.
  *                  As player    : 1st index is enemy color, 2nd index is team kill color, 3rd is team mate color.
- * @param[in,out] name player name to be colored
+ * @param[out] name buffer getting colored
  * @param[in] same_team is team kill
  */
 static ID_INLINE void CG_ColorObituaryEntName(clientInfo_t *ci, vec4_t color, char *name, qboolean same_team)
 {
 	clientInfo_t *self = &cgs.clientinfo[cg.clientNum];
-	Q_CleanStr(name);
-	memmove(name + 2, name, strlen(name) + 1);
-	name[0] = '^';
+	char         colorCode;
 
 	if (same_team)
 	{
-		name[1] = CG_ColorCharFromFloat(color[1]);
-		return;
+		colorCode = CG_ColorCharFromFloat(color[1]);
 	}
-
-	if (self->team != TEAM_SPECTATOR)
+	else if (self->team != TEAM_SPECTATOR)
 	{
 		if (ci->team != self->team)
 		{
-			name[1] = CG_ColorCharFromFloat(color[0]);
+			colorCode = CG_ColorCharFromFloat(color[0]);
 		}
 		else
 		{
-			name[1] = CG_ColorCharFromFloat(color[2]);
+			colorCode = CG_ColorCharFromFloat(color[2]);
 		}
 	}
 	else
@@ -165,13 +161,15 @@ static ID_INLINE void CG_ColorObituaryEntName(clientInfo_t *ci, vec4_t color, ch
 		// Axis are red, Allies are green by default
 		if (ci->team == TEAM_AXIS)
 		{
-			name[1] = CG_ColorCharFromFloat(color[0]);
+			colorCode = CG_ColorCharFromFloat(color[0]);
 		}
 		else
 		{
-			name[1] = CG_ColorCharFromFloat(color[2]);
+			colorCode = CG_ColorCharFromFloat(color[2]);
 		}
 	}
+
+	Q_ColorizeString(colorCode, ci->name, name, MAX_NAME_LENGTH - 2);
 }
 
 /**
@@ -2320,24 +2318,36 @@ void CG_EntityEvent(centity_t *cent, vec3_t position)
 		if (es->number == cg.snap->ps.clientNum)
 		{
 			cg.predictedPlayerState.weapAnim = ((cg.predictedPlayerState.weapAnim & ANIM_TOGGLEBIT) ^ ANIM_TOGGLEBIT) | PM_IdleAnimForWeapon(es->weapon);
-			cent->overheatTime               = cg.time;     // used to make the barrels smoke when overheated
 		}
 
 		if (BG_PlayerMounted(es->eFlags))
 		{
+			centity_t *ent = CG_FindAttachedMountedWeapon(&cg_entities[es->number]);
+
+			// cannot find mounted entity, use player one
+			if (!ent)
+			{
+				ent = cent;
+			}
+
 			if ((es->eFlags & EF_MOUNTEDTANK) && IS_MOUNTED_TANK_BROWNING(es->number))
 			{
-				trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.hWeaponHeatSnd_2, 255);
+				trap_S_StartSoundVControl(NULL, ent - cg_entities, CHAN_AUTO, cgs.media.hWeaponHeatSnd_2, 255);
 			}
 			else
 			{
-				trap_S_StartSoundVControl(NULL, es->number, CHAN_AUTO, cgs.media.hWeaponHeatSnd, 255);
+				trap_S_StartSoundVControl(NULL, ent - cg_entities, CHAN_AUTO, cgs.media.hWeaponHeatSnd, 255);
 			}
+
+			ent->overheatTime = cg.time;   // used to make the barrels smoke when overheated
 		}
 		else if (cg_weapons[es->weapon].overheatSound)
 		{
 			trap_S_StartSound(NULL, es->number, CHAN_AUTO, cg_weapons[es->weapon].overheatSound);
+
+			cent->overheatTime = cg.time;   // used to make the barrels smoke when overheated
 		}
+
 		break;
 	case EV_SPINUP:
 		trap_S_StartSound(NULL, es->number, CHAN_AUTO, cg_weapons[es->weapon].spinupSound);

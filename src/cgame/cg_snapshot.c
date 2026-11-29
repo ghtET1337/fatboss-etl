@@ -60,11 +60,11 @@ static void CG_ResetEntity(centity_t *cent)
 	if (cent->currentState.eType == ET_PLAYER)
 	{
 		CG_ResetPlayerEntity(cent);
+		cent->overheatTime = 0;
 	}
 
 	// reset a bunch of extra stuff
-	cent->firedTime    = 0;
-	cent->overheatTime = 0;
+	cent->firedTime = 0;
 
 	cent->miscTime  = 0;
 	cent->soundTime = 0;
@@ -248,7 +248,7 @@ void CG_SetInitialSnapshot(snapshot_t *snap)
 	if (cg.demoPlayback)
 	{
 		CG_keyOn_f();
-		if (demo_infoWindow.integer > 0)
+		if (demo_infoWindow.integer > 0 && !CG_DemoBarAvailable())
 		{
 			CG_ShowHelp_On(&cg.demohelpWindow);
 		}

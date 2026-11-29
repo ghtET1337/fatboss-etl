@@ -49,8 +49,6 @@
 #include "cg_cvars.h"
 #include "../ui/ui_shared.h"
 
-
-#define STATS_FADE_TIME     200
 #define FADE_TIME           200
 #define DAMAGE_DEFLECT_TIME 100
 #define DAMAGE_RETURN_TIME  400
@@ -1188,6 +1186,7 @@ typedef struct
 	int time;                               ///< this is the time value that the client
 	///< is rendering at.
 	int oldTime;                            ///< time at last frame, used for missile trails and prediction checking
+	int pmTime;                             ///< popup message clock: cg.time advance without the paused match time
 
 	int physicsTime;                        ///< either cg.snap->time or cg.nextSnap->time
 
@@ -2843,6 +2842,12 @@ enum
 	CROSSHAIR_HIDE_ALT          = BIT(5),
 };
 
+// stamina bar flags
+enum
+{
+	STAMINABAR_EMPTYWARN = BIT(0),
+};
+
 // crosshair bar flags
 enum
 {
@@ -3215,6 +3220,7 @@ void CG_MG42EFX(centity_t *cent);
 void CG_MortarEFX(centity_t *cent);
 
 void CG_MissileHitPlayer(int entityNum, int weapon, vec3_t origin, vec3_t dir, int fleshEntityNum);
+centity_t *CG_FindAttachedMountedWeapon(centity_t *cent);
 qboolean CG_CalcMuzzlePoint(int entityNum, vec3_t muzzle);
 void CG_Bullet(int weapon, vec3_t end, int sourceEntityNum, int targetEntityNum);
 
@@ -3381,6 +3387,9 @@ void CG_ShowHelp_On(int *status);
 qboolean CG_ViewingDraw(void);
 #endif
 void CG_DrawDemoOverlay(void);
+qboolean CG_DemoBarAvailable(void);
+qboolean CG_DemoBarOpen(void);
+void CG_DemoBarMouseMoved(void);
 
 // cg_scoreboard.c
 qboolean CG_DrawScoreboard(void);
@@ -4318,7 +4327,7 @@ typedef struct hudStructure_s
 
 #define MAXHUDS 32
 #define MAXSTYLES 24
-#define CURRENT_HUD_JSON_VERSION 8
+#define CURRENT_HUD_JSON_VERSION 9
 #define DEFAULTHUD "ETmain"
 
 typedef struct
@@ -4485,6 +4494,7 @@ void CG_DrawHudEditor(void);
 void CG_HudEditor_KeyHandling(int key, qboolean down);
 void CG_HudEditorReset();
 void CG_HudEditorMouseMove_Handling(int x, int y);
+qboolean CG_HudEditor_TryExit(void);
 
 typedef struct
 {

@@ -2265,23 +2265,78 @@ void CG_AddPlayerWeapon(refEntity_t *parent, playerState_t *ps, centity_t *cent)
 		{
 			if ((cg.snap->ps.ammo[GetWeaponTableData(WP_GPG40)->ammoIndex] || cg.snap->ps.ammo[GetWeaponTableData(WP_M7)->ammoIndex] || cg.snap->ps.ammoclip[GetWeaponTableData(WP_GPG40)->ammoIndex] || cg.snap->ps.ammoclip[GetWeaponTableData(WP_M7)->ammoIndex]))
 			{
-				int anim = cg.snap->ps.weapAnim & ~ANIM_TOGGLEBIT;
+				// Match the hands' predicted state when available. The local world
+				// model also reaches this branch with no ps, so keep its snapshot fallback.
+				const playerState_t *weaponPs = ps ? ps : &cg.snap->ps;
+				int                 anim      = weaponPs->weapAnim & ~ANIM_TOGGLEBIT;
 
-				if (anim == WEAP_ALTSWITCHFROM || anim == WEAP_ALTSWITCHTO || anim == WEAP_IDLE1 || anim == WEAP_IDLE2)
+				// Only grenade-equipped rifles carry a grenade during idle, raise or drop.
+				if (anim == WEAP_ALTSWITCHFROM || anim == WEAP_ALTSWITCHTO ||
+				    ((GetWeaponTableData(weaponNum)->type & WEAPON_TYPE_RIFLENADE) &&
+				     (anim == WEAP_IDLE1 || anim == WEAP_IDLE2 || anim == WEAP_RAISE || anim == WEAP_DROP)))
 				{
-					// prevent the flying nade effect (best visible with M7 when swapping while raising)
-					if (weaponNum == cg.snap->ps.nextWeapon && !(cg.snap->ps.pm_flags & PMF_RESPAWNED))
+					// Keep the grenade on the outgoing rifle when nextWeapon changes.
+					// The grenade tag still needs the switch guard during attach/detach.
+					if ((weaponNum == weaponPs->nextWeapon || (anim != WEAP_ALTSWITCHFROM && anim != WEAP_ALTSWITCHTO)) &&
+					    !(weaponPs->pm_flags & PMF_RESPAWNED))
 					{
 						barrel.hModel = weapon->modModels[0];
 
 						if (barrel.hModel)
 						{
-							// only render rifle grenade when NOT firing -
-							// otherwise 'tag_scope' lerps from rifle towards
-							// the player in 1st person view #2602
-							if (!(ps && ps->weaponstate == WEAPON_DROPPING))
+							// A loaded grenade stays on the lowering rifle; hide it after firing.
+							if (!(ps && (ps->weaponstate == WEAPON_DROPPING || ps->weaponstate == WEAPON_DROPPING_TORELOAD) &&
+							      !ps->ammoclip[GetWeaponTableData(weaponNum)->clipIndex]))
 							{
-								CG_PositionEntityOnTag(&barrel, parent, "tag_scope", 0, NULL);
+								// Use the grenade tag only while the hands attach or detach it.
+								if (anim == WEAP_ALTSWITCHFROM || anim == WEAP_ALTSWITCHTO)
+								{
+									if ((weaponNum == WP_CARBINE || weaponNum == WP_M7) && anim == WEAP_ALTSWITCHTO)
+									{
+										const animation_t *detachAnim   = &weapon->weapAnimations[WEAP_ALTSWITCHTO];
+										refEntity_t       grenadeParent = *parent;
+										int               endFrame      = detachAnim->firstFrame + detachAnim->numFrames;
+
+										// The normal rifle idle hides this tag far below the muzzle.
+										// Replace carried-over frames with loaded idle for the grenade
+										// so detachment starts at the muzzle and follows the hand.
+										if (grenadeParent.oldframe < detachAnim->firstFrame || grenadeParent.oldframe >= endFrame)
+										{
+											grenadeParent.oldframe = weapon->weapAnimations[WEAP_IDLE2].firstFrame;
+										}
+										if (grenadeParent.frame < detachAnim->firstFrame || grenadeParent.frame >= endFrame)
+										{
+											grenadeParent.frame = weapon->weapAnimations[WEAP_IDLE2].firstFrame;
+										}
+
+										CG_PositionEntityOnTag(&barrel, &grenadeParent, "tag_scope", 0, NULL);
+									}
+									else
+									{
+										CG_PositionEntityOnTag(&barrel, parent, "tag_scope", 0, NULL);
+									}
+								}
+								else
+								{
+									vec3_t offset;
+
+									// The gun's muzzle tag follows the rifle body, while the hands'
+									// barrel tag moves independently during raise. Muzzle-space
+									// offsets position each grenade on its rifle's muzzle.
+									if (weaponNum == WP_GPG40)
+									{
+										VectorSet(offset, -0.63f, 0.06f, -0.74f);
+									}
+									else
+									{
+										VectorSet(offset, 14.06f, 0.31f, 0.91f);
+									}
+
+									CG_PositionEntityOnTag(&barrel, &gun, "tag_flash", 0, NULL);
+									VectorMA(barrel.origin, offset[0], barrel.axis[0], barrel.origin);
+									VectorMA(barrel.origin, offset[1], barrel.axis[1], barrel.origin);
+									VectorMA(barrel.origin, offset[2], barrel.axis[2], barrel.origin);
+								}
 								CG_AddWeaponWithPowerups(&barrel, cent->currentState.powerups, ps, cent);
 							}
 						}
@@ -2731,6 +2786,12 @@ void CG_AddViewWeapon(playerState_t *ps)
 	}
 
 	if (ps->pm_type == PM_INTERMISSION)
+	{
+		return;
+	}
+
+	// stationary heavy weapon (e.g. misc_mg42, misc_aagun)
+	if (ps->persistant[PERS_HWEAPON_USE])
 	{
 		return;
 	}
@@ -5831,6 +5892,55 @@ void CG_Tracer(const vec3_t source, const vec3_t dest, int sparks)
 }
 
 /**
+ * @brief CG_FindAttachedMountedWeapon
+ * @param[in] cent the player we want to find the mg is attached to
+ * @return return the mg entity, otherwise NULL
+ */
+centity_t *CG_FindAttachedMountedWeapon(centity_t *cent)
+{
+	if (cent->currentState.eFlags & EF_MG42_ACTIVE)
+	{
+		centity_t *mg42;
+		int       num;
+
+		// find the mg42 we're attached to
+		for (num = 0 ; num < cg.snap->numEntities ; num++)
+		{
+			mg42 = &cg_entities[cg.snap->entities[num].number];
+
+			if (mg42->currentState.eType == ET_MG42_BARREL &&
+			    mg42->currentState.otherEntityNum == cent->currentState.number)
+			{
+				return mg42;
+			}
+		}
+	}
+	else if (cent->currentState.eFlags & EF_AAGUN_ACTIVE)
+	{
+		centity_t *aagun = NULL;
+		int       num;
+
+		// find the aagun we're attached to
+		for (num = 0; num < cg.snap->numEntities; num++)
+		{
+			aagun = &cg_entities[cg.snap->entities[num].number];
+
+			if (aagun->currentState.eType == ET_AAGUN
+			    && aagun->currentState.otherEntityNum == cent->currentState.number)
+			{
+				return aagun;
+			}
+		}
+	}
+	else if (cent->currentState.eFlags & EF_MOUNTEDTANK)
+	{
+		return &cg_entities[cent->tagParent];
+	}
+
+	return NULL;
+}
+
+/**
  * @brief CG_CalcMuzzlePoint
  * @param[in] entityNum
  * @param[out] muzzle
@@ -5920,54 +6030,68 @@ qboolean CG_CalcMuzzlePoint(int entityNum, vec3_t muzzle)
 
 	if (cent->currentState.eFlags & EF_MG42_ACTIVE)
 	{
-		centity_t *mg42;
-		int       num;
+		vec3_t forward;
 
-		// find the mg42 we're attached to
-		for (num = 0 ; num < cg.snap->numEntities ; num++)
+		if (cent->currentState.eType != ET_MG42_BARREL)
 		{
-			mg42 = &cg_entities[cg.snap->entities[num].number];
+			cent = CG_FindAttachedMountedWeapon(cent);
 
-			if (mg42->currentState.eType == ET_MG42_BARREL &&
-			    mg42->currentState.otherEntityNum == cent->currentState.number)
+			if (!cent)
 			{
-				vec3_t forward;
-
-				VectorCopy(mg42->currentState.pos.trBase, muzzle);
-				AngleVectors(cent->lerpAngles, forward, NULL, NULL);
-				VectorMA(muzzle, 40, forward, muzzle);
-				muzzle[2] += DEFAULT_VIEWHEIGHT;
-				break;
+				return qtrue;
 			}
 		}
+
+		VectorCopy(cent->currentState.pos.trBase, muzzle);
+		AngleVectors(cent->lerpAngles, forward, NULL, NULL);
+		VectorMA(muzzle, 40, forward, muzzle);
+		muzzle[2] += DEFAULT_VIEWHEIGHT;
 	}
 	else if (cent->currentState.eFlags & EF_MOUNTEDTANK)
 	{
-		centity_t *tank = &cg_entities[cent->tagParent];
+		// we are the tank
+		if (cent->currentState.eType != ET_PLAYER)
+		{
+			if (cent == &cg_entities[cg_entities[cg.snap->ps.clientNum].tagParent]
+			    && cg.snap->ps.eFlags & EF_MOUNTEDTANK
+			    && !cg.renderingThirdPerson)
+			{
+				VectorCopy(cg.tankflashorg, muzzle);
+			}
+			else
+			{
+				VectorCopy(cent->mountedMG42Flash.origin, muzzle);
+			}
+		}
+		else
+		{
+			centity_t *tank = &cg_entities[cent->tagParent];
 
-		VectorCopy(tank->mountedMG42Flash.origin, muzzle);
+			VectorCopy(tank->mountedMG42Flash.origin, muzzle);
+		}
 	}
 	else if (cent->currentState.eFlags & EF_AAGUN_ACTIVE)
 	{
-		centity_t *aagun = NULL;
-		int       num;
+		centity_t *aagun;
+		vec3_t    forward, right, up;
 
-		// find the aagun we're attached to
-		for (num = 0; num < cg.snap->numEntities; num++)
+		if (cent->currentState.eType == ET_AAGUN)
 		{
-			aagun = &cg_entities[cg.snap->entities[num].number];
+			aagun = cent;
+		}
+		else
+		{
+			aagun = CG_FindAttachedMountedWeapon(cent);
 
-			if (aagun->currentState.eType == ET_AAGUN
-			    && aagun->currentState.otherEntityNum == cent->currentState.number)
+			if (!cent)
 			{
-				// found it
-				vec3_t forward, right, up;
-
-				AngleVectors(cg.snap->ps.viewangles, forward, right, up);
-				VectorCopy(aagun->lerpOrigin, muzzle);                      // modelindex2 will already have been incremented on the server, so work out what it WAS then
-				BG_AdjustAAGunMuzzleForBarrel(muzzle, forward, right, up, (aagun->currentState.modelindex2 + 3) % 4);
+				return qtrue;
 			}
 		}
+
+		AngleVectors(cg.snap->ps.viewangles, forward, right, up);
+		VectorCopy(aagun->lerpOrigin, muzzle);                      // modelindex2 will already have been incremented on the server, so work out what it WAS then
+		BG_AdjustAAGunMuzzleForBarrel(muzzle, forward, right, up, (aagun->currentState.modelindex2 + 3) % 4);
 	}
 	else
 	{

@@ -170,11 +170,11 @@ static void CG_StatsDown_f(void)
 
 		if (cgs.gamestats.show == SHOW_SHUTDOWN && cg.time < cgs.gamestats.fadeTime)
 		{
-			cgs.gamestats.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.gamestats.fadeTime;
+			cgs.gamestats.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.gamestats.fadeTime;
 		}
 		else if (cgs.gamestats.show != SHOW_ON)
 		{
-			cgs.gamestats.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.gamestats.fadeTime = cg.time + cg_windowTime.integer;
 		}
 
 		cgs.gamestats.show = SHOW_ON;
@@ -203,11 +203,11 @@ static void CG_StatsUp_f(void)
 		cgs.gamestats.show = SHOW_SHUTDOWN;
 		if (cg.time < cgs.gamestats.fadeTime)
 		{
-			cgs.gamestats.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.gamestats.fadeTime;
+			cgs.gamestats.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.gamestats.fadeTime;
 		}
 		else
 		{
-			cgs.gamestats.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.gamestats.fadeTime = cg.time + cg_windowTime.integer;
 		}
 	}
 }
@@ -221,11 +221,11 @@ static void CG_topshotsDown_f(void)
 	{
 		if (cgs.topshots.show == SHOW_SHUTDOWN && cg.time < cgs.topshots.fadeTime)
 		{
-			cgs.topshots.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.topshots.fadeTime;
+			cgs.topshots.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.topshots.fadeTime;
 		}
 		else if (cgs.topshots.show != SHOW_ON)
 		{
-			cgs.topshots.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.topshots.fadeTime = cg.time + cg_windowTime.integer;
 		}
 
 		cgs.topshots.show = SHOW_ON;
@@ -248,11 +248,11 @@ static void CG_topshotsUp_f(void)
 		cgs.topshots.show = SHOW_SHUTDOWN;
 		if (cg.time < cgs.topshots.fadeTime)
 		{
-			cgs.topshots.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.topshots.fadeTime;
+			cgs.topshots.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.topshots.fadeTime;
 		}
 		else
 		{
-			cgs.topshots.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.topshots.fadeTime = cg.time + cg_windowTime.integer;
 		}
 	}
 }
@@ -266,11 +266,11 @@ static void CG_objectivesDown_f(void)
 	{
 		if (cgs.objectives.show == SHOW_SHUTDOWN && cg.time < cgs.objectives.fadeTime)
 		{
-			cgs.objectives.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.objectives.fadeTime;
+			cgs.objectives.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.objectives.fadeTime;
 		}
 		else if (cgs.objectives.show != SHOW_ON)
 		{
-			cgs.objectives.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.objectives.fadeTime = cg.time + cg_windowTime.integer;
 		}
 		cgs.objectives.show = SHOW_ON;
 	}
@@ -286,11 +286,11 @@ void CG_objectivesUp_f(void)
 		cgs.objectives.show = SHOW_SHUTDOWN;
 		if (cg.time < cgs.objectives.fadeTime)
 		{
-			cgs.objectives.fadeTime = 2 * cg.time + STATS_FADE_TIME - cgs.objectives.fadeTime;
+			cgs.objectives.fadeTime = 2 * cg.time + cg_windowTime.integer - cgs.objectives.fadeTime;
 		}
 		else
 		{
-			cgs.objectives.fadeTime = cg.time + STATS_FADE_TIME;
+			cgs.objectives.fadeTime = cg.time + cg_windowTime.integer;
 		}
 	}
 }
@@ -1009,7 +1009,7 @@ void CG_keyOn_f(void)
 		return;
 	}
 
-	if (demo_infoWindow.integer > 0)
+	if (demo_infoWindow.integer > 0 && !CG_DemoBarAvailable())
 	{
 		CG_ShowHelp_On(&cg.demohelpWindow);
 	}
@@ -1738,9 +1738,12 @@ static void CG_WriteHuds_f(void)
 
 static void CG_ShareTimer_f(void)
 {
-	qtime_t ct;
-	char    *cmd, *stChar, text[MAX_SAY_TEXT];
-	int     st, limboTime, nextSpawn;
+	qtime_t    ct;
+	char       *cmd, *stChar, text[MAX_SAY_TEXT];
+	int        st, limboTime, nextSpawn;
+	qboolean   noLocation;
+	const char *arg;
+	arg    = CG_Argv(0);
 	stChar = CG_SpawnTimerText(qfalse);
 
 	if (stChar == NULL)
@@ -1748,9 +1751,10 @@ static void CG_ShareTimer_f(void)
 		return;
 	}
 
-	cmd       = !Q_stricmp(CG_Argv(0), "sharetimer") ? "say_team" : "say_buddy";
-	st        = Q_atoi(stChar);
-	limboTime = (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS ? cg_bluelimbotime.integer : cg_redlimbotime.integer) / 1000;
+	cmd        = !Q_stricmpn(arg, "sharetimer_buddy", 16) ? "say_buddy" : "say_team";
+	noLocation = !(Q_stricmp(arg + strlen(arg) - 2, "NL"));
+	st         = Q_atoi(stChar);
+	limboTime  = (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS ? cg_bluelimbotime.integer : cg_redlimbotime.integer) / 1000;
 	CG_RoundTime(&ct);
 	nextSpawn = MOD(ct.tm_sec - st, 60);
 
@@ -1773,11 +1777,11 @@ static void CG_ShareTimer_f(void)
 		{
 			Q_strncpyz(text, Q_StrReplace(text, enemyLimbotimeText, va("%02i", limboTime)), sizeof(text));
 		}
-		trap_SendConsoleCommand(va("%s %s\n", cmd, text));
+		trap_SendConsoleCommand(va("%s %s%s\n", cmd, noLocation ? "[nol]" : "", text));
 	}
 	else
 	{
-		trap_SendConsoleCommand(va("%s Enemy spawns every %02i seconds: next at %02i\n", cmd, limboTime, nextSpawn));
+		trap_SendConsoleCommand(va("%s %sEnemy spawns every %02i seconds: next at %02i\n", cmd, noLocation ? "[nol]" : "", limboTime, nextSpawn));
 	}
 
 }
@@ -2267,7 +2271,7 @@ static void CG_EditHud_f(void)
 {
 	if (cg.editingHud)
 	{
-		CG_EventHandling(CGAME_EVENT_NONE, qfalse);
+		CG_HudEditor_TryExit();
 	}
 	else
 	{
@@ -3600,6 +3604,8 @@ static consoleCommand_t commands[] =
 	{ "writeHuds",              CG_WriteHuds_f               },
 	{ "sharetimer",             CG_ShareTimer_f              },
 	{ "sharetimer_buddy",       CG_ShareTimer_f              },
+	{ "sharetimerNL",           CG_ShareTimer_f              },
+	{ "sharetimer_buddyNL",     CG_ShareTimer_f              },
 #ifdef FEATURE_EDV
 	{ "+freecam_turnleft",      CG_FreecamTurnLeftDown_f     },
 	{ "-freecam_turnleft",      CG_FreecamTurnLeftUp_f       },

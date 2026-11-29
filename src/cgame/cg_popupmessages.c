@@ -85,38 +85,31 @@ const char *cg_skillRewardsDetails[SK_NUM_SKILLS][NUM_SKILL_LEVELS - 1] =
 	{ "Gives you a pair of Binoculars for all class Only Covert Ops can use Binoculars to spot Land Mines",
 	  "Stamina bar to recharge at 160% of the normal rate",
 	  "Increases the maximum Health by 15 points",
-	  "Sense enemy Land Mines without the aid of Binoculars Any mines within a certain range will appear as translucent outlines"
-	}, // battle sense
+	  "Sense enemy Land Mines without the aid of Binoculars Any mines within a certain range will appear as translucent outlines" }, // battle sense
 	{ "+4 extra Rifle Grenade rounds and +4 extra Hand Grenades",
 	  "Arm and defuse Land Mines and Dynamite 50% faster",
 	  "Constructing, repairing, Arming and Defusing with Pliers uses 33% less Stamina",
-	  "Give a Flak Jackets which provides 50% damage deflection from explosive weapons"
-	}, // explosives & construction
+	  "Give a Flak Jackets which provides 50% damage deflection from explosive weapons" }, // explosives & construction
 	{ "Extra ammunition clip and grenade as Medic",
 	  "+2 syringes and +2 extra max ammo plus Medic pack only takes 15% Stamina instead of 25%",
 	  "Syringes now return fallen team-mates to full health",
-	  "Give Adrenaline which decrease damage by 50% and prevent sprint bar to drain while spriting for 10 seconds"
-	}, // first aid
+	  "Give Adrenaline which decrease damage by 50% and prevent sprint bar to drain while spriting for 10 seconds" }, // first aid
 	{ "Ammo Pack contain +1 extra magazine clip Issuing the Ammo Pack deplete stamina by 15% instead of 25%",
 	  "Artillery or Air Strike takes 66% Stamina instead of 100%",
 	  "Air Strike now has two aircraft incoming and each Artillery Strike lasts twice as long",
-	  "Aiming over an enemy disguised will result in a Disguised Enemy prompt and their location will be highlighted on team’s Command Map"
-	},                // signals
+	  "Aiming over an enemy disguised will result in a Disguised Enemy prompt and their location will be highlighted on team’s Command Map" },                // signals
 	{ "+1 extra clip of ammunition for all light weapons",
 	  "Reload light weapons 35% faster",
 	  "SMG spread is reduced by 35% while Pistol recoil is halved",
-	  "Single-handed weapon slot now has the option of dual-wield akimbo pistols"
-	}, // light weapons
+	  "Single-handed weapon slot now has the option of dual-wield akimbo pistols" }, // light weapons
 	{ "Firing a Panzerfaust or Mortar will now take 33% less Stamina",
 	  "Emplaced, Nested, Tank or Mobile MG will cool 50% faster",
 	  "Decreased speed penalty while holding heavy weapon When firing the Flamethrower the penality still apply",
-	  "Handle a SMG in one handed slot"
-	}, // heavy weapons
+	  "Handle a SMG in one handed slot" }, // heavy weapons
 	{ "Ammo Pack get includes +1 extra clip of ammunition for Scoped Weapon",
 	  "Satchel Charges and Smoke Grenades stamina usage is reduced by 33%",
 	  "50% reduction in both recoil jump and weapon sway with Scoped Weapons",
-	  "Instant kill with any backstab with knife"
-	} // scoped weapons & military intelligence
+	  "Instant kill with any backstab with knife" } // scoped weapons & military intelligence
 };
 
 void CG_PMItemBigSound(pmListItem_t *item);
@@ -224,13 +217,13 @@ void CG_UpdatePMList(pmListItem_t **waitingList, pmListItem_t **oldList, int tim
 	{
 		int t = listItem->time + time;
 
-		if (cg.time > t)
+		if (cg.pmTime > t)
 		{
 			if (listItem->next)
 			{
 				// there's another item waiting to come on, so move to old list
 				*waitingList         = listItem->next;
-				(*waitingList)->time = cg.time; // set time we popped up at
+				(*waitingList)->time = cg.pmTime; // set time we popped up at
 
 				if (oldList)
 				{
@@ -248,7 +241,7 @@ void CG_UpdatePMList(pmListItem_t **waitingList, pmListItem_t **oldList, int tim
 			}
 			else
 			{
-				if (cg.time > t + stayTime + fadeTime)
+				if (cg.pmTime > t + stayTime + fadeTime)
 				{
 					// we're gone completely
 					*waitingList    = NULL;
@@ -268,7 +261,7 @@ void CG_UpdatePMList(pmListItem_t **waitingList, pmListItem_t **oldList, int tim
 	{
 		int t = listItem->time + stayTime + fadeTime + time;
 
-		if (cg.time > t)
+		if (cg.pmTime > t)
 		{
 			// nuke this, and everything below it (though there shouldn't BE anything below us anyway)
 			pmListItem_t *next;
@@ -522,7 +515,7 @@ void CG_AddPMItemEx(popupMessageType_t type, const char *message, const char *me
 	if (!cg_pmWaitingList[stackNum])
 	{
 		cg_pmWaitingList[stackNum] = listItem;
-		listItem->time             = cg.time;
+		listItem->time             = cg.pmTime;
 	}
 	else
 	{
@@ -618,7 +611,7 @@ void CG_AddPMItemBig(popupMessageBigType_t type, const char *message, qhandle_t 
 	if (!cg_pmWaitingListBig)
 	{
 		cg_pmWaitingListBig = listItem;
-		listItem->time      = cg.time;
+		listItem->time      = cg.pmTime;
 
 		CG_PMItemBigSound(listItem);
 	}
@@ -692,7 +685,7 @@ void CG_AddPMItemXP(popupMessageXPGainType_t type, const char *message, const ch
 					Q_strncpyz(listItem->message2, va("%s (x%d)", message2, ++listItem->count), sizeof(cg_pmStackXP[0].message2));
 				}
 
-				listItem->time = cg.time;
+				listItem->time = cg.pmTime;
 
 				return;
 			}
@@ -764,7 +757,7 @@ void CG_AddPMItemXP(popupMessageXPGainType_t type, const char *message, const ch
 	if (!cg_pmWaitingListXP)
 	{
 		cg_pmWaitingListXP = listItem;
-		listItem->time     = cg.time;
+		listItem->time     = cg.pmTime;
 	}
 	else
 	{
@@ -809,9 +802,9 @@ static qboolean CG_DrawPMItems(hudComponent_t *comp, pmListItem_t *listItem, flo
 	scale = CG_ComputeScale(comp /*lineHeight, comp->scale, &cgs.media.limboFont2*/);
 
 	t = listItem->time + time + stayTime;
-	if (cg.time > t)
+	if (cg.pmTime > t)
 	{
-		colorText[3] *= 1 - ((cg.time - t) / (float)fadeTime);
+		colorText[3] *= 1 - ((cg.pmTime - t) / (float)fadeTime);
 	}
 
 	Q_strncpyz(buffer, CG_TranslateString(listItem->message), sizeof(buffer));
@@ -1017,9 +1010,9 @@ void CG_DrawPMItemsBig(hudComponent_t *comp)
 	Vector4Copy(comp->colorBorder, colorBorder);
 	t = cg_pmWaitingListBig->time + comp->feedTime + comp->feedStayTime;
 
-	if (cg.time > t)
+	if (cg.pmTime > t)
 	{
-		float fade = comp->feedFadeTime ? 1 - ((cg.time - t) / comp->feedFadeTime) : 0;
+		float fade = comp->feedFadeTime ? 1 - ((cg.pmTime - t) / comp->feedFadeTime) : 0;
 
 		colorText[3]       *= fade;
 		colorBackground[3] *= fade;
@@ -1107,10 +1100,10 @@ static qboolean CG_DrawPMXPItems(hudComponent_t *comp, pmListItem_t *listItem, f
 
 	// fadeout
 	t = listItem->time + time + stayTime;
-	if (cg.time > t)
+	if (cg.pmTime > t)
 	{
-		colorText[3]  *= 1 - ((cg.time - t) / (float)fadeTime);
-		colorText2[3] *= 1 - ((cg.time - t) / (float)fadeTime);
+		colorText[3]  *= 1 - ((cg.pmTime - t) / (float)fadeTime);
+		colorText2[3] *= 1 - ((cg.pmTime - t) / (float)fadeTime);
 	}
 
 	Q_strncpyz(buffer, XPGainNumber, sizeof(buffer));
