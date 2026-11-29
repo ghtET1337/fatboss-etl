@@ -3,9 +3,11 @@
 # on a server running the official ET: Legacy mod of the same version.
 #
 # The version below must match the server's mod exactly: Oksii's oksii/etlegacy:stable
-# runs the ET: Legacy snapshot v2.86.0-13-g39c75a3 (legacy_v2.86.0-13-g39c75a3.pk3).
+# runs the ET: Legacy snapshot v2.86.2-188-g3c3ed8d (legacy_v2.86.2-188-g3c3ed8d.pk3).
 # A player whose platform is missing from the pk3 fails the sv_pure check,
-# so the package job refuses to publish without the required platforms.
+# so the package job publishes only with all nine platforms. A published pk3
+# is never replaced: when a platform job fails (often a download hiccup),
+# re-run the failed jobs and the package job publishes then.
 name: FatBoss cgame
 
 on:
@@ -128,11 +130,9 @@ jobs:
           path: build/legacy/cgame*.dll
           if-no-files-found: error
 
-  # Android players are rare, so a failure here does not block the pk3;
-  # the package job lists what is missing.
+  # a failure here holds the pk3 back like any other platform: re-run it
   android:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     container:
       image: etlegacy/android-build
     steps:
@@ -275,11 +275,11 @@ jobs:
           pk3="zzz_fatboss_${ver}.pk3"
           ls -la platforms
           # names must match the official legacy pk3 exactly
-          required="cgame.mp.x86_64.so cgame_mp_x86.dll cgame_mp_x64.dll"
-          optional="cgame.mp.i386.so cgame.mp.aarch64.so cgame_mac libcgame.mp.android.arm64-v8a.so libcgame.mp.android.i386.so libcgame.mp.android.x86_64.so"
+          required="cgame.mp.x86_64.so cgame_mp_x86.dll cgame_mp_x64.dll cgame.mp.i386.so cgame.mp.aarch64.so cgame_mac libcgame.mp.android.arm64-v8a.so libcgame.mp.android.i386.so libcgame.mp.android.x86_64.so"
+          optional=""
           missing=""
           for f in $required; do [ -f "platforms/$f" ] || missing="$missing $f"; done
-          if [ -n "$missing" ]; then echo "::error::required cgame missing:$missing"; exit 1; fi
+          if [ -n "$missing" ]; then echo "::error::cgame missing:$missing - nothing published; re-run the failed jobs"; exit 1; fi
           included=""; absent=""
           for f in $required $optional; do
             if [ -f "platforms/$f" ]; then included="$included $f"; else absent="$absent $f"; fi
