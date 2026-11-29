@@ -108,17 +108,19 @@ start() {
 	[ "${#skins[@]}" -gt 0 ] || { echo "STOP: skins.txt lists no pk3"; exit 1; }
 	fetch_skins "fatboss-skins-$SKINS" "${skins[@]}"
 
+	# beside the old file as <name>.part, then moved over it: the redirect and a running server never get half a file
+	put() { install -m 644 "$1" "$2.part" && mv -f "$2.part" "$2" || { rm -f "$2.part"; return 1; }; }
 	mkdir -p "$WEB" "$FB_DIR"
 	remove_installed "$PK3" "${skins[@]}"
 	rm -f "$FB_DIR"/zzz_fatboss*.pk3
 	# the same way production gets them: fatboss-start.sh copies the pk3s from /fatboss
 	for f in "$PK3" "${skins[@]}"; do
-		install -m 644 "$tmp/$f" "$WEB/$f"
-		install -m 644 "$tmp/$f" "$FB_DIR/$f"
+		put "$tmp/$f" "$WEB/$f"
+		put "$tmp/$f" "$FB_DIR/$f"
 	done
 	printf '%s\n' "$PK3" "${skins[@]}" > "$FB_DIR/installed.txt"
-	install -m 644 "$tmp/fatboss.lua" "$FB_DIR/fatboss.lua"
-	install -m 644 "$tmp/fatboss-start.sh" "$FB_DIR/fatboss-start.sh"
+	put "$tmp/fatboss.lua" "$FB_DIR/fatboss.lua"
+	put "$tmp/fatboss-start.sh" "$FB_DIR/fatboss-start.sh"
 	echo "$EXPECT" > "$FB_DIR/ETL_PK3"
 	# players on older clients download the official pk3 too, and at 34 MB it
 	# only arrives over the web: the UDP fallback stalls for good at 32 MiB
@@ -126,7 +128,7 @@ start() {
 		cid=$(docker create "$image")
 		# through $tmp, so an interrupted copy never leaves a half pk3 on the redirect
 		if docker cp "$cid:/legacy/server/legacy/$EXPECT" "$tmp/" >/dev/null 2>&1; then
-			install -m 644 "$tmp/$EXPECT" "$WEB/$EXPECT"
+			put "$tmp/$EXPECT" "$WEB/$EXPECT"
 			echo "Added $EXPECT to $WEB for the redirect"
 		else
 			echo "WARNING: could not copy $EXPECT out of the image; players without it cannot finish the download"

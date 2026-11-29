@@ -138,6 +138,20 @@
       (b22 keeps taking it), not a refusal that would cut it; after a cgame
       restart (fbsync) the next fbinv gets the whole list again.
 
+    Slow lines and round starts (0.23):
+    - A line that cannot carry a command beside its snapshot even when idle (a low
+      "rate"), or whose commands stay unacknowledged for long (a ping near a second,
+      "snaps 1"), is never waited for: what goes to everybody goes at once for it
+      too. Only its own snapshots wait (its own setting); the other players'
+      graffiti and StatTrak counts no longer queue behind it.
+    - The StatTrak counts a map shows at its end go into a small file
+      (fatboss_stcarry.txt) for the next Lua VM (a map_restart or the next map),
+      which shows at least them until FatBoss's feed has caught up (carry.ms):
+      the last kills of a round no longer vanish for a few seconds when the next
+      one starts.
+    - A cgame whose Arsenal panel says "from the next round" itself (b23) no
+      longer gets the same words on screen and in the console as well.
+
     Runs next to Oksii's stats.lua and combinedfixes.lua in its own Lua VM and
     handles only its own commands ("spray", "fblink", "fbsync", "fbinv", "fbwear",
     and "fbequip" in test mode).
@@ -147,7 +161,7 @@
 local json = require("dkjson")
 
 local MODNAME = "fatboss"
-local VERSION = "0.22"
+local VERSION = "0.23"
 
 local SLOTS           = { "knife", "colt", "luger", "thompson", "mp40" }   -- order in the configstring
 local PROPS           = { dong = true }   -- punishment props the FatBoss cgame draws (b17)
@@ -251,10 +265,18 @@ local NET = {
     cmd      = 8,        -- svc_serverCommand, the command's sequence number and the closing NUL
     ledger   = 2000,     -- the longest anything counts as unacknowledged here (ping 999 + a snapshot)
     snapMs   = 50,       -- a client without "snaps": DEFAULT_SV_FRAMETIME
+    -- a line whose commands stay unacknowledged longer than this (ping + a snapshot) is a slow line (0.23): nobody
+    -- waits for it, and nothing for everybody waits longer than this for the other lines
+    slowWindow = 500,
 }
 local PUBLISH_PER_FRAME = 4     -- players whose configstring is rebuilt in one frame (a feed, a report, a round end)
 local CGAME_TAGS      = 13      -- the first FatBoss cgame that shows name tags ("fbsync 13")
 local CGAME_WIDE_STK  = 21      -- the first FatBoss cgame that reads two-char sticker codes (":J")
+local CGAME_OWN_NOTICE = 23     -- the first FatBoss cgame whose panel says "from the next round" itself (0.23)
+-- the StatTrak counts a map ended with, for the next Lua VM (0.23): the file, how old it may be when that VM starts
+-- (seconds), how long the VM shows at least them (ms; FatBoss's feed has the final report by then), and what it
+-- read (copy id -> count) until when (trap_Milliseconds). One table: the main chunk is at Lua's limit of 200 locals
+local carry = { file = "fatboss_stcarry.txt", ageS = 60, ms = 150000, counts = {}, untilMs = nil }
 -- a map_restart keeps each cgame build in BUILD_CVAR .. slot (0.20): one cvar per slot, because Lua reads at most
 -- 255 chars of a cvar; every slot the engine has (MAX_CLIENTS) is cleared at the next start
 local BUILD_CVAR      = "fatboss_cgame"
@@ -502,19 +524,23 @@ local function budgetOf(clientNum)
 end
 
 -- whether a command of so many bytes fits every client's line now (a configstring change goes to everybody); with
--- nothing in flight it always goes, so a slow line still gets everything in the end. full: the clients whose line
--- has no room for it are marked there
+-- nothing in flight it always goes. A slow line (0.23: the command does not fit beside its snapshot even when idle,
+-- or its commands stay unacknowledged longer than NET.slowWindow) is not asked: waiting would hold everybody's
+-- graffiti and StatTrak counts for its sake, and only its own snapshots pay for its setting. full: the clients whose
+-- line has no room for it are marked there
 local function roomForAll(bytes, full)
     local ok = true
     for c = 0, maxClients - 1 do
         if connected(c) and not bots[c] then
             local room, window = budgetOf(c)
-            local busy = inFlight(c, window)
-            if busy > 0 and busy + bytes > room then
-                if not full then
-                    return false
+            if room >= bytes and window <= NET.slowWindow then
+                local busy = inFlight(c, window)
+                if busy > 0 and busy + bytes > room then
+                    if not full then
+                        return false
+                    end
+                    ok, full[c] = false, true
                 end
-                ok, full[c] = false, true
             end
         end
     end
@@ -523,13 +549,14 @@ end
 
 -- whether a command of so many bytes for everybody may go now: always outside play; during play when every line has
 -- room (roomForAll). Otherwise it waits, and drainOutbox starts no new panel command on the lines it waits for
--- (casts.full), so they empty within a round trip and it goes first; one that waited NET.ledger ms goes anyway (a
--- client that keeps its own line full with its own commands holds nobody up longer)
+-- (casts.full), so they empty within a round trip and it goes first; one that waited NET.slowWindow ms goes anyway
+-- (0.23; a line waited for empties within that, and a client that keeps its own line full with its own commands
+-- holds nobody up longer)
 local function castNow(bytes)
     if not isPlaying() or roomForAll(bytes, casts.full) then
         return true
     end
-    if casts.since and frameTime - casts.since >= NET.ledger then
+    if casts.since and frameTime - casts.since >= NET.slowWindow then
         casts.since = frameTime
         return true
     end
@@ -545,15 +572,24 @@ local function loadoutOf(clientNum)
     return testLoadouts[guid] or entryOf(guid) or {}
 end
 
--- the StatTrak count a slot shows: FatBoss's (or the higher one it confirmed to a report since),
--- plus the kills on their way to it; nil for a copy without StatTrak
+-- what the previous Lua VM showed for a copy when its map ended, while that still counts (0.23)
+function carry.count(id)
+    if carry.untilMs and et.trap_Milliseconds() < carry.untilMs then
+        return carry.counts[id] or 0
+    end
+    return 0
+end
+
+-- the StatTrak count a slot shows: FatBoss's (or the higher one it confirmed to a report since, or the one the
+-- previous map ended with while FatBoss's feed catches up), plus the kills on their way to it; nil for a copy
+-- without StatTrak
 local function stattrakCount(loadout, slot)
     local count = loadout.st and loadout.st[slot]
     local id = loadout.ids and loadout.ids[slot]
     if not count or not id then
         return count
     end
-    count = math.max(count, stFloor[id] or 0) + (stPending[id] and stPending[id].n or 0)
+    count = math.max(count, stFloor[id] or 0, carry.count(id)) + (stPending[id] and stPending[id].n or 0)
     return count + (stInflight and stInflight.ids[id] or 0)
 end
 
@@ -1681,7 +1717,8 @@ local function checkRequests(now)
                 else
                     local later = takeEntry(clientNum, pending.guid, answer.entry, true)
                     send(clientNum, "fbwear_ok " .. (isSlot(answer.slot) and answer.slot or "-"))
-                    if later and not toldHeld[clientNum] then
+                    -- b23 and newer say it in the panel themselves (0.23)
+                    if later and not toldHeld[clientNum] and (cgameBuild[clientNum] or 0) < CGAME_OWN_NOTICE then
                         toldHeld[clientNum] = true
                         tell(clientNum, "saved - it shows from the next round.")
                     end
@@ -1834,6 +1871,53 @@ end
 
 -- a map_restart: every cgame build this map heard, with its player's cl_guid, into the slot's cvar (see BUILD_CVAR);
 -- an odd guid or build (a client can send anything) is not kept, that player sends fbsync with the next cgame start
+-- the StatTrak counts this map shows now (with the kills not reported yet), for the next Lua VM (0.23): only the
+-- copies where they are above FatBoss's own count. Called before the map's last report takes the kills away
+function carry.write()
+    local lines = {}
+    for clientNum = 0, maxClients - 1 do
+        if connected(clientNum) then
+            local loadout = loadoutOf(clientNum)
+            for _, slot in ipairs(SLOTS) do
+                local id, count = loadout.ids and loadout.ids[slot], stattrakCount(loadout, slot)
+                if id and count and count > (loadout.st[slot] or 0) then
+                    lines[#lines + 1] = string.format("%d %d", id, count)
+                end
+            end
+        end
+    end
+    local path = homeDir .. "/" .. carry.file
+    if not lines[1] then
+        os.remove(path)
+        return
+    end
+    local f = io.open(path, "w")
+    if f then
+        f:write(string.format("fatboss-stcarry 1 %d\n%s\n", os.time(), table.concat(lines, "\n")))
+        f:close()
+    end
+end
+
+-- what the previous Lua VM wrote when its map ended, if it ended a moment ago; the file goes either way
+function carry.read()
+    local path = homeDir .. "/" .. carry.file
+    local f = io.open(path, "r")
+    if not f then
+        return
+    end
+    local text = f:read("*a") or ""
+    f:close()
+    os.remove(path)
+    local stamp = tonumber(text:match("^fatboss%-stcarry 1 (%d+)\n"))
+    if not stamp or math.abs(os.time() - stamp) > carry.ageS then
+        return
+    end
+    for id, count in text:gmatch("\n(%d+) (%d+)") do
+        carry.counts[tonumber(id)] = tonumber(count)
+    end
+    carry.untilMs = et.trap_Milliseconds() + carry.ms
+end
+
 local function keepBuilds()
     for clientNum, build in pairs(cgameBuild) do
         local guid = guidOf(clientNum)
@@ -1880,6 +1964,8 @@ function et_InitGame(levelTime, randomSeed, restart)
     lastTry = {}
     requests, lastPanel, outbox = {}, {}, {}
     stPending, stInflight, stFloor, cgameBuild, sentTags = {}, nil, {}, {}, {}
+    carry.counts, carry.untilMs = {}, nil
+    carry.read()
     stopFeed()
     readyFeed = nil
     held, takenAt, justLinked, toldHeld, invJobs, ledger, bots = {}, {}, {}, {}, {}, {}, {}
@@ -1978,6 +2064,7 @@ end
 -- the kills of the last seconds go to FatBoss before the map (and this Lua VM) ends; a map_restart keeps the builds
 function et_ShutdownGame(restart)
     stopFeed()
+    carry.write()
     reportKills(et.trap_Milliseconds(), true)
     if restart == 1 then
         keepBuilds()
