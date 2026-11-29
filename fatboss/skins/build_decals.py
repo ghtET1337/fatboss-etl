@@ -626,7 +626,8 @@ def square_art(path):
 
 
 def decal_shader(name, image, rgbgen):
-    return (f"{name}\n{{\n\tnopicmip\n\tpolygonOffset\n\tsort decal\n\t{{\n\t\tclampmap {image}\n"
+    # nocompress: a texture-compressing client would smear the small sticker and StatTrak pictures
+    return (f"{name}\n{{\n\tnopicmip\n\tnocompress\n\tpolygonOffset\n\tsort decal\n\t{{\n\t\tclampmap {image}\n"
             f"\t\tblendFunc blend\n\t\trgbGen {rgbgen}\n\t}}\n}}\n")
 
 

@@ -10,6 +10,7 @@ fbd/decal
 fbd/s/gg
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -22,6 +23,7 @@ fbd/s/gg
 fbd/s/ez
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -34,6 +36,7 @@ fbd/s/ez
 fbd/s/noob
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -46,6 +49,7 @@ fbd/s/noob
 fbd/s/nice_try
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -58,6 +62,7 @@ fbd/s/nice_try
 fbd/s/gibbed
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -70,6 +75,7 @@ fbd/s/gibbed
 fbd/s/poland_et
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -82,6 +88,7 @@ fbd/s/poland_et
 fbd/s/cloudy
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -94,6 +101,7 @@ fbd/s/cloudy
 fbd/s/kurwa_mac
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -106,6 +114,7 @@ fbd/s/kurwa_mac
 fbd/s/get_rekt
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -118,6 +127,7 @@ fbd/s/get_rekt
 fbd/s/lagging
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -130,6 +140,7 @@ fbd/s/lagging
 fbd/s/skill_issue
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -142,6 +153,7 @@ fbd/s/skill_issue
 fbd/s/skill_404
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -154,6 +166,7 @@ fbd/s/skill_404
 fbd/s/rip_bozo
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -166,6 +179,7 @@ fbd/s/rip_bozo
 fbd/s/jebac_axis
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -178,6 +192,7 @@ fbd/s/jebac_axis
 fbd/s/jebac_allies
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -190,6 +205,7 @@ fbd/s/jebac_allies
 fbd/s/sprzedam_opla
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -202,6 +218,7 @@ fbd/s/sprzedam_opla
 fbd/s/nastepny_przystanek
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -214,6 +231,7 @@ fbd/s/nastepny_przystanek
 fbd/s/next_stop
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -226,6 +244,7 @@ fbd/s/next_stop
 fbd/s/wut_1112
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -238,6 +257,7 @@ fbd/s/wut_1112
 fbd/s/spawn_camper
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -250,6 +270,7 @@ fbd/s/spawn_camper
 fbd/s/arty_incoming
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -262,6 +283,7 @@ fbd/s/arty_incoming
 fbd/s/dyno_planted
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -274,6 +296,7 @@ fbd/s/dyno_planted
 fbd/s/headshot
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -286,6 +309,7 @@ fbd/s/headshot
 fbd/s/one_tap
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -298,6 +322,7 @@ fbd/s/one_tap
 fbd/s/rage_quit
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -310,6 +335,7 @@ fbd/s/rage_quit
 fbd/s/skill_diff
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -322,6 +348,7 @@ fbd/s/skill_diff
 fbd/s/cry_more
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -334,6 +361,7 @@ fbd/s/cry_more
 fbd/s/brb_coffee
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -346,6 +374,7 @@ fbd/s/brb_coffee
 fbd/s/panzer_noob
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -358,6 +387,7 @@ fbd/s/panzer_noob
 fbd/s/potato_aim
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -370,6 +400,7 @@ fbd/s/potato_aim
 fbd/s/toaster_pc
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -382,6 +413,7 @@ fbd/s/toaster_pc
 fbd/s/honk
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -394,6 +426,7 @@ fbd/s/honk
 fbd/s/eat_shit
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -406,6 +439,7 @@ fbd/s/eat_shit
 fbd/s/git_gud_bitch
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -418,6 +452,7 @@ fbd/s/git_gud_bitch
 fbd/s/suck_my_panzer
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -430,6 +465,7 @@ fbd/s/suck_my_panzer
 fbd/s/fuck_your_ping
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -442,6 +478,7 @@ fbd/s/fuck_your_ping
 fbd/s/stfu_noob
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -454,6 +491,7 @@ fbd/s/stfu_noob
 fbd/s/ur_mom
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -466,6 +504,7 @@ fbd/s/ur_mom
 fbd/s/certified_shitter
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -478,6 +517,7 @@ fbd/s/certified_shitter
 fbd/s/asshat
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -490,6 +530,7 @@ fbd/s/asshat
 fbd/s/wtf_was_that
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -502,6 +543,7 @@ fbd/s/wtf_was_that
 fbd/s/holy_shit
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -514,6 +556,7 @@ fbd/s/holy_shit
 fbd/s/kiss_my_ass
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -526,6 +569,7 @@ fbd/s/kiss_my_ass
 fbd/s/touch_grass
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -538,6 +582,7 @@ fbd/s/touch_grass
 fbd/s/uninstall
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -550,6 +595,7 @@ fbd/s/uninstall
 fbd/s/who_asked
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -562,6 +608,7 @@ fbd/s/who_asked
 fbd/s/wallhack
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -574,6 +621,7 @@ fbd/s/wallhack
 fbd/s/free_kill
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -586,6 +634,7 @@ fbd/s/free_kill
 fbd/s/go_next
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -598,6 +647,7 @@ fbd/s/go_next
 fbd/s/alt_f4
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -610,6 +660,7 @@ fbd/s/alt_f4
 fbd/s/hold_w
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -622,6 +673,7 @@ fbd/s/hold_w
 fbd/s/cope_seethe
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -634,6 +686,7 @@ fbd/s/cope_seethe
 fbd/s/no_scope
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -646,6 +699,7 @@ fbd/s/no_scope
 fbd/s/defused_lol
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -658,6 +712,7 @@ fbd/s/defused_lol
 fbd/s/beep_beep
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -670,6 +725,7 @@ fbd/s/beep_beep
 fbd/s/smoke_break
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -682,6 +738,7 @@ fbd/s/smoke_break
 fbd/s/airstrike_on_me
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -694,6 +751,7 @@ fbd/s/airstrike_on_me
 fbd/s/oops
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -706,6 +764,7 @@ fbd/s/oops
 fbd/s/mg42_brrr
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -718,6 +777,7 @@ fbd/s/mg42_brrr
 fbd/s/docs_stolen
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -730,6 +790,7 @@ fbd/s/docs_stolen
 fbd/s/teamkiller
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -742,6 +803,7 @@ fbd/s/teamkiller
 fbd/s/trust_covert
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -754,6 +816,7 @@ fbd/s/trust_covert
 fbd/s/obj_what_obj
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -766,6 +829,7 @@ fbd/s/obj_what_obj
 fbd/s/send_nukes
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -778,6 +842,7 @@ fbd/s/send_nukes
 fbd/s/bonk
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -790,6 +855,7 @@ fbd/s/bonk
 fbd/s/big_brain
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -802,6 +868,7 @@ fbd/s/big_brain
 fbd/s/npc
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -814,6 +881,7 @@ fbd/s/npc
 fbd/s/wanted
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -826,6 +894,7 @@ fbd/s/wanted
 fbd/s/rip_kd
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -838,6 +907,7 @@ fbd/s/rip_kd
 fbd/s/open_24_7
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -850,6 +920,7 @@ fbd/s/open_24_7
 fbd/s/spierdalaj
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -862,6 +933,7 @@ fbd/s/spierdalaj
 fbd/s/no_i_chuj
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -874,6 +946,7 @@ fbd/s/no_i_chuj
 fbd/s/co_kurwa
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -886,6 +959,7 @@ fbd/s/co_kurwa
 fbd/s/ja_pierdole
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -898,6 +972,7 @@ fbd/s/ja_pierdole
 fbd/plate
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -910,6 +985,7 @@ fbd/plate
 fbd/digit0
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -922,6 +998,7 @@ fbd/digit0
 fbd/digit1
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -934,6 +1011,7 @@ fbd/digit1
 fbd/digit2
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -946,6 +1024,7 @@ fbd/digit2
 fbd/digit3
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -958,6 +1037,7 @@ fbd/digit3
 fbd/digit4
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -970,6 +1050,7 @@ fbd/digit4
 fbd/digit5
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -982,6 +1063,7 @@ fbd/digit5
 fbd/digit6
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -994,6 +1076,7 @@ fbd/digit6
 fbd/digit7
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -1006,6 +1089,7 @@ fbd/digit7
 fbd/digit8
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{
@@ -1018,6 +1102,7 @@ fbd/digit8
 fbd/digit9
 {
 	nopicmip
+	nocompress
 	polygonOffset
 	sort decal
 	{

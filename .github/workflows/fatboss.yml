@@ -23,8 +23,8 @@ permissions:
   contents: write
 
 env:
-  CI_ETL_DESCRIBE: v2.86.0-13-g39c75a3
-  CI_ETL_TAG: v2.86.0
+  CI_ETL_DESCRIBE: v2.86.2-188-g3c3ed8d
+  CI_ETL_TAG: v2.86.2
 
 jobs:
   lnx64:

@@ -15,8 +15,8 @@
 
 #include "cg_local.h"
 
-#define FATBOSS_CGAME_VERSION "b23"
-#define FATBOSS_CGAME_BUILD   23        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
+#define FATBOSS_CGAME_VERSION "b24"
+#define FATBOSS_CGAME_BUILD   24        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
 
 #define FB_INSPECT_IN_TIME    350
 #define FB_INSPECT_OUT_TIME   350
@@ -2617,6 +2617,8 @@ static void CG_FatBoss_PanelRefresh(void)
 	trap_S_StartLocalSound(cgs.media.sndLimboFilter, CHAN_LOCAL_SOUND);
 }
 
+static qboolean CG_FatBoss_PanelNextRound(int tab, const char **first, const char **second);
+
 /**
  * @brief A wear that was lost on its way (b23): the WORN marks of its slot go back to what they were before it, so
  * the list never says otherwise than the status line; the next whole list still has the last word.
@@ -2880,7 +2882,13 @@ static qboolean CG_FatBoss_PanelCommand(const char *cmd)
 				fbPanel.graffitiBefore = fbPanel.wornBefore;    // what it wore when the round began
 			}
 			fbPanel.savedInPlay |= 1 << (tab >= 0 ? tab : fbPanel.wearTab);
-			CG_FatBoss_PanelStatus("Saved. It shows from the next round.");
+			{
+				const char *first, *second;
+
+				// wears that add up to no change this round (taken off again, the copy on now worn again) say so (b24)
+				CG_FatBoss_PanelStatus(CG_FatBoss_PanelNextRound(tab >= 0 ? tab : fbPanel.wearTab, &first, &second)
+				                       ? "Saved. It shows from the next round." : "Saved. That is what you have on now.");
+			}
 		}
 		else
 		{
