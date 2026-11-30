@@ -1292,12 +1292,33 @@ static qhandle_t fbDecalDigits[10];
 static int fbDecalHostOf[WP_NUM_WEAPONS][W_NUM_TYPES][W_MAX_PARTS + 1];            ///< fbDecalHosts index + 1
 
 /*
- * fb_shine 0: the skins without their moving shine (B, the studio stage). Every skin shader loaded is remapped to
- * its fbf/ twin (build_flat.py), whose studio stage is still; 1 (the default) puts them back. Archived, and it
- * changes at once.
+ * One look at every player's settings (b28). Every loaded skin shader is remapped to one built here
+ * (trap_R_LoadDynamicShader) from the same images and stages, with these differences:
+ *  - r_intensity: the renderer multiplies every mipmapped texture by it when it loads and clips at white
+ *    (tr_image.c), so a light skin (princess_mode, pearl) went white at 1.5. Every stage divides by it again;
+ *    only texels the load already clipped stay flat.
+ *  - light: half of the skin's colour is fixed, half follows the light on it (rgbGen lightingDiffuse, scaled with
+ *    alphaGen const), so the map's light and r_mapOverBrightBits change it far less. In full light that is the
+ *    look the skin was built with.
+ *  - fb_shine is the strength of the moving shine alone (the studio image, tcGen environment, masked by the
+ *    gloss map): 1 (the default) as built, 0.5 half, 0 a still one of the studio image's mean brightness, so the
+ *    skin keeps its overall shade. Archived, and it changes at once.
+ *  - overbright (r_overBrightBits): the fixed colours follow the renderer's identityLight, like its own.
+ * A built shader's name carries its numbers, so another fb_shine builds new ones and remaps the loaded skins.
  */
-static vmCvar_t fb_shine;
-static int      fbShineShown = 1;                                                  ///< what the loaded skins show
+#define FB_LOOK_FIXED 0.5f      ///< share of the skin's colour that is always there
+#define FB_LOOK_LIT   0.5f      ///< share that follows the light on it (all of it in full light)
+#define FB_LOOK_WEAR  0.8f      ///< the wear scratches' brightness
+#define FB_LOOK_MADE  512       ///< built shaders a cgame remembers (a name built twice only warns)
+static const float fbStudioMean[3] = { 0.195f, 0.199f, 0.204f };                    ///< studio.jpg's mean (build_flat.py)
+
+static vmCvar_t     fb_shine;
+static int          fbLookShine = -1;                                               ///< fb_shine in % the skins show; -1 unread
+static float        fbLookIntensity;                                                ///< r_intensity, 0: not read yet
+static float        fbLookIdentity;                                                 ///< the renderer's identityLight
+static signed char  fbLookGlow[FB_SKIN_THEMES][FB_SKIN_TEXTURES];                   ///< _glow.jpg: 1 yes, -1 no, 0 unknown
+static unsigned int fbLookMade[FB_LOOK_MADE];                                       ///< hashes of the built names
+static int          fbLookMadeCount;
 
 /// the piece CG_FatBoss_WeaponSkin dressed last: CG_FatBoss_WeaponExtras adds its decals right after
 static struct
@@ -1398,18 +1419,155 @@ static qhandle_t CG_FatBoss_SkinShader(int theme, int tex, int res)
 }
 
 /**
- * @brief A loaded skin shader with its moving shine or without it (fb_shine): remapped to its fbf/ twin, or back.
- * A skin without a twin keeps its shine.
+ * @brief fb_shine as the % the skins show: 0..100.
+ */
+static int CG_FatBoss_ShinePercent(float value)
+{
+	int p = (int)(value * 100.f + 0.5f);
+
+	return p < 0 ? 0 : (p > 100 ? 100 : p);
+}
+
+/**
+ * @brief The numbers every built skin shader uses, read once a cgame: r_intensity and r_overBrightBits latch (a
+ * vid_restart restarts the cgame). The shaders an earlier cgame built go: their names would come again.
+ */
+static void CG_FatBoss_LookSetup(void)
+{
+	char buf[32];
+	int  bits;
+
+	if (fbLookIntensity > 0.f)
+	{
+		return;
+	}
+	trap_R_LoadDynamicShader(NULL, NULL);       // nothing else builds shaders (cg_main.c's is a test build only)
+	fbLookMadeCount = 0;
+	trap_Cvar_VariableStringBuffer("r_intensity", buf, sizeof(buf));
+	fbLookIntensity = (float)Q_atof(buf);
+	if (fbLookIntensity < 1.f)
+	{
+		fbLookIntensity = 1.f;                  // the renderer's own floor
+	}
+	// tr_image.c R_SetColorMappings: overbright needs the gamma program (shaders, no r_ignorehwgamma) or hardware
+	// gamma in fullscreen; 2 bits at most, 1 in 16-bit colour
+	trap_Cvar_VariableStringBuffer("r_overBrightBits", buf, sizeof(buf));
+	bits = Q_atoi(buf);
+	trap_Cvar_VariableStringBuffer("r_ignorehwgamma", buf, sizeof(buf));
+	if (Q_atoi(buf) && !(cgs.glconfig.deviceSupportsGamma && cgs.glconfig.isFullscreen))
+	{
+		bits = 0;
+	}
+	bits = bits < 0 ? 0 : (bits > 2 ? 2 : bits);
+	if (cgs.glconfig.colorBits <= 16 && bits > 1)
+	{
+		bits = 1;
+	}
+	fbLookIdentity = 1.f / (float)(1 << bits);
+	if (fbLookShine < 0)
+	{
+		// the archived value, also when the skins load before fb_shine is registered
+		trap_Cvar_VariableStringBuffer("fb_shine", buf, sizeof(buf));
+		fbLookShine = buf[0] ? CG_FatBoss_ShinePercent((float)Q_atof(buf)) : 100;
+	}
+}
+
+/**
+ * @brief Whether this cgame built a shader of that name already (and notes it when not).
+ */
+static qboolean CG_FatBoss_LookMade(const char *look)
+{
+	unsigned int h = 2166136261u;
+	int          i;
+
+	for (; *look; look++)
+	{
+		h = (h ^ (unsigned char)*look) * 16777619u;
+	}
+	for (i = 0; i < fbLookMadeCount; i++)
+	{
+		if (fbLookMade[i] == h)
+		{
+			return qtrue;
+		}
+	}
+	if (fbLookMadeCount < FB_LOOK_MADE)
+	{
+		fbLookMade[fbLookMadeCount++] = h;
+	}
+	return qfalse;
+}
+
+/**
+ * @brief A loaded skin shader remapped to the one built for this player's settings (see fb_shine above). The
+ * images are the skin's own; its shader stays for a look that cannot be built.
  */
 static void CG_FatBoss_ShineOne(int theme, int tex, int res)
 {
-	char name[MAX_QPATH], flat[MAX_QPATH];
+	char         name[MAX_QPATH], look[MAX_QPATH], base[MAX_QPATH], text[2048];
+	const char   *res_name = fbSkinResNames[res];
+	float        in, k, shine;
+	fileHandle_t f = 0;
+	int          len;
 
-	Com_sprintf(name, sizeof(name), "fatboss/skins/%s/%s_%s", fbSkinThemes[theme].name, fbSkinTexNames[tex], fbSkinResNames[res]);
-	Com_sprintf(flat, sizeof(flat), "fbf/%s/%s_%s", fbSkinThemes[theme].name, fbSkinTexNames[tex], fbSkinResNames[res]);
-	if (!fbShineShown && trap_R_RegisterShader(flat))
+	CG_FatBoss_LookSetup();
+	in    = fbLookIntensity;
+	k     = fbLookIdentity;
+	shine = fbLookShine / 100.f;
+	Com_sprintf(name, sizeof(name), "fatboss/skins/%s/%s_%s", fbSkinThemes[theme].name, fbSkinTexNames[tex], res_name);
+	Com_sprintf(look, sizeof(look), "fbl/%s/%s_%s/%i_%i_%i", fbSkinThemes[theme].name, fbSkinTexNames[tex], res_name,
+	            (int)(in * 100.f + 0.5f), fbLookShine, (int)(k * 100.f + 0.5f));
+	Com_sprintf(base, sizeof(base), "models/fatboss/skins/%s/%s", fbSkinThemes[theme].name, fbSkinTexNames[tex]);
+	if (!fbLookGlow[theme][tex])
 	{
-		trap_R_RemapShader(name, flat, "0");
+		len                     = trap_FS_FOpenFile(va("%s_glow.jpg", base), &f, FS_READ);
+		fbLookGlow[theme][tex] = len > 0 ? 1 : -1;
+		if (len >= 0 && f)
+		{
+			trap_FS_FCloseFile(f);
+		}
+	}
+
+	if (!CG_FatBoss_LookMade(look))
+	{
+		// the shine: the gloss map times the moving studio image, or times its still mean (both loaded times in)
+		if (fbLookShine > 0)
+		{
+			Com_sprintf(text, sizeof(text),
+			            "%s\n{\n\tnopicmip\n\tnocompress\n"
+			            "\t{\n\t\tmap %s_gloss.jpg\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n"
+			            "\t{\n\t\tmap models/fatboss/skins/studio.jpg\n\t\ttcGen environment\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n",
+			            look, base, shine * k / (in * in), shine * k / (in * in), shine * k / (in * in));
+		}
+		else
+		{
+			Com_sprintf(text, sizeof(text),
+			            "%s\n{\n\tnopicmip\n\tnocompress\n"
+			            "\t{\n\t\tmap %s_gloss.jpg\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n",
+			            look, base, fbStudioMean[0] * k / in, fbStudioMean[1] * k / in, fbStudioMean[2] * k / in);
+		}
+		// the skin: a fixed part and a part that follows the light; then the wear scratches over it
+		Q_strcat(text, sizeof(text),
+		         va("\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n"
+		            "\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_SRC_ALPHA GL_ONE\n\t\trgbGen lightingDiffuse\n\t\talphaGen const %.4f\n\t}\n",
+		            base, res_name, FB_LOOK_FIXED * k / in, FB_LOOK_FIXED * k / in, FB_LOOK_FIXED * k / in,
+		            base, res_name, FB_LOOK_LIT / in));
+		Q_strcat(text, sizeof(text),
+		         va("\t{\n\t\tmap fbs/wear/%s.png\n\t\talphaFunc GE128\n\t\talphaGen entity\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n",
+		            fbSkinTexNames[tex], FB_LOOK_WEAR * k / in, FB_LOOK_WEAR * k / in, FB_LOOK_WEAR * k / in));
+		// the glow some 4k skins have (cyber, neon, plasma)
+		if (res == FB_RES_4K && fbLookGlow[theme][tex] > 0)
+		{
+			Q_strcat(text, sizeof(text),
+			         va("\t{\n\t\tmap %s_glow.jpg\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n",
+			            base, k / in, k / in, k / in));
+		}
+		Q_strcat(text, sizeof(text), "}\n");
+		trap_R_LoadDynamicShader(look, text);
+	}
+	if (trap_R_RegisterShader(look))
+	{
+		trap_R_RemapShader(name, look, "0");
 	}
 	else
 	{
@@ -1422,14 +1580,15 @@ static void CG_FatBoss_ShineOne(int theme, int tex, int res)
  */
 static void CG_FatBoss_ShineUpdate(void)
 {
-	int theme, tex, res;
+	int theme, tex, res, shine;
 
 	trap_Cvar_Update(&fb_shine);
-	if ((fb_shine.integer != 0) == fbShineShown)
+	shine = CG_FatBoss_ShinePercent(fb_shine.value);
+	if (shine == fbLookShine)
 	{
 		return;
 	}
-	fbShineShown = fb_shine.integer != 0;
+	fbLookShine = shine;
 	for (theme = 0; theme < FB_SKIN_THEMES; theme++)
 	{
 		for (tex = 0; tex < FB_SKIN_TEXTURES; tex++)
@@ -1443,7 +1602,7 @@ static void CG_FatBoss_ShineUpdate(void)
 			}
 		}
 	}
-	CG_Printf("FatBoss: weapon skins %s their moving shine\n", fbShineShown ? "with" : "without");
+	CG_Printf("FatBoss: weapon skins' shine %i%%%s\n", fbLookShine, fbLookShine ? "" : " (still)");
 }
 
 /**
@@ -4043,7 +4202,7 @@ void CG_FatBoss_Init(void)
 	fbPropNoticeUntil = 0;
 	fbPropWasAlive    = qfalse;
 	trap_Cvar_Register(&fb_shine, "fb_shine", "1", CVAR_ARCHIVE);
-	fbShineShown = fb_shine.integer != 0;
+	CG_FatBoss_LookSetup();
 	// the ESC menu's "FatBoss Arsenal" button shows while this is 1 (CG_FatBoss_Shutdown puts it back)
 	trap_Cvar_Register(&fb_arsenal, "fb_arsenal", "0", CVAR_TEMP);
 	trap_Cvar_Set("fb_arsenal", "1");
