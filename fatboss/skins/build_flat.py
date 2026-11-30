@@ -1,4 +1,6 @@
 """The skins without the moving shine (fb_shine 0, cgame b16).
+Since cgame b28 the cgame builds every skin's shader itself (cg_fatboss.c: r_intensity undone, fb_shine as the
+shine's strength) and no longer reads these twins.
 
 The B shine is the studio stage of every skin shader (build_skins.py): the studio image, mapped by the view
 (tcGen environment) and masked by the gloss map, so the highlights slide over the gun as it moves. Some players
