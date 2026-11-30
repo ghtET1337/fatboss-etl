@@ -15,8 +15,8 @@
 
 #include "cg_local.h"
 
-#define FATBOSS_CGAME_VERSION "b28"
-#define FATBOSS_CGAME_BUILD   28        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
+#define FATBOSS_CGAME_VERSION "b29"
+#define FATBOSS_CGAME_BUILD   29        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
 
 #define FB_INSPECT_IN_TIME    350
 #define FB_INSPECT_OUT_TIME   350
