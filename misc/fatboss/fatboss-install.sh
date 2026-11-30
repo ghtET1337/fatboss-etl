@@ -20,7 +20,7 @@
 # (fatboss.lua and fatboss-start.sh).
 set -euo pipefail
 
-VER="${FB_VER:-b27}"
+VER="${FB_VER:-b28}"
 SKINS="${FB_SKINS:-s9}"
 SERVER="${FB_SERVER:-0.24}"
 REL="https://github.com/ghtET1337/fatboss-etl/releases/download"
