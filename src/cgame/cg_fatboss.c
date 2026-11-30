@@ -15,8 +15,8 @@
 
 #include "cg_local.h"
 
-#define FATBOSS_CGAME_VERSION "b29"
-#define FATBOSS_CGAME_BUILD   29        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
+#define FATBOSS_CGAME_VERSION "b30"
+#define FATBOSS_CGAME_BUILD   30        ///< told to fatboss.lua with fbsync: 13 and up know "fbtags", 21 two-char sticker codes
 
 #define FB_INSPECT_IN_TIME    350
 #define FB_INSPECT_OUT_TIME   350
@@ -1317,9 +1317,9 @@ static unsigned int fbLookMade[FB_LOOK_MADE];                                   
 static int          fbLookMadeCount;
 
 /*
- * fb_showskins (b29): whose FatBoss looks this player sees. 1 (the default) everybody's, 2 only his own, 3 his own
- * and his team's, 0 nobody's, not even his own. Hidden: weapon skins with their stickers and StatTrak display,
- * graffiti and the punishment prop; the spray's sound stays, so nobody loses what it tells. In 0 and 2 the others'
+ * fb_showskins (b29): whose weapon skins this player sees. 1 (the default) everybody's, 2 only his own, 3 his own
+ * and his team's, 0 nobody's, not even his own. Hidden: weapon skins with their stickers and StatTrak display.
+ * Graffiti and the punishment prop always show (b30): the prop is a punishment, not a look. In 0 and 2 the others'
  * skin textures do not even load (3 loads everybody's: teams change during a map). Archived; hiding is at once,
  * skins that come into view load when skins may load (fb_loadskins in the warmup, the intermission, the next map).
  * Only this player's screen: the server and the other players see no difference. (fb_skins is the command that
@@ -2472,7 +2472,7 @@ static void CG_FatBoss_ShowUpdate(void)
 			waiting += fbSkinLoadout[i][s] != fbSkinWanted[i][s];
 		}
 	}
-	CG_Printf("FatBoss: skins, graffiti and props shown: %s%s\n", what[mode],
+	CG_Printf("FatBoss: weapon skins shown: %s%s\n", what[mode],
 	          waiting ? " - skins not loaded yet show from the next round (fb_loadskins loads them in the warmup)" : "");
 }
 
@@ -2490,8 +2490,7 @@ void CG_FatBoss_AddSprays(void)
 	CG_FatBoss_ShowUpdate();
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		// fb_showskins hides the graffiti (its sound played when it was sprayed)
-		if (!fbSprays[i].active || !CG_FatBoss_Shows(i))
+		if (!fbSprays[i].active)
 		{
 			continue;
 		}
@@ -3655,8 +3654,7 @@ void CG_FatBoss_AddHelmetProp(centity_t *cent, const refEntity_t *hat)
 	vec3_t      mins, maxs, top, axis[3], up, fwd, left;
 	float       lean, side, idle, height;
 
-	if (client < 0 || client >= MAX_CLIENTS || !fbProp[client] || !fbPropModel || !fbPropSpring || !hat->hModel
-	    || !CG_FatBoss_Shows(client))
+	if (client < 0 || client >= MAX_CLIENTS || !fbProp[client] || !fbPropModel || !fbPropSpring || !hat->hModel)
 	{
 		return;
 	}
