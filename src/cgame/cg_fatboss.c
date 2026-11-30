@@ -3386,6 +3386,8 @@ static void CG_FatBoss_Wobble(fbWobble_t *w, const vec3_t pos, vec3_t axis[3])
 void CG_FatBoss_AddHelmetProp(centity_t *cent, const refEntity_t *hat)
 {
 	int         client = cent->currentState.clientNum;
+	// not cent - cg_entities: the followed player is drawn from cg.predictedPlayerEntity, outside that array
+	int         entNum = cent->currentState.number;
 	fbWobble_t  *w;
 	refEntity_t re;
 	vec3_t      mins, maxs, top, axis[3], up, fwd, left;
@@ -3409,11 +3411,11 @@ void CG_FatBoss_AddHelmetProp(centity_t *cent, const refEntity_t *hat)
 	VectorCopy(hat->axis[0], axis[0]);
 	VectorCopy(hat->axis[1], axis[1]);
 	VectorCopy(hat->axis[2], axis[2]);
-	w = &fbWobble[cent - cg_entities];
+	w = &fbWobble[entNum];
 	CG_FatBoss_Wobble(w, top, axis);
 
 	// a little sway of its own, so it never stands quite still
-	idle = (cent - cg_entities) * 1.7f + cg.time * 0.0035f;
+	idle = entNum * 1.7f + cg.time * 0.0035f;
 	lean = w->ang[0] + 0.04f * sin(idle);
 	side = w->ang[1] + 0.04f * sin(idle * 1.3f + 1.f);
 	// the leaning frame: up tips towards forward and left; forward and left follow it
