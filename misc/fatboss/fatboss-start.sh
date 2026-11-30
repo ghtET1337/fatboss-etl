@@ -27,7 +27,8 @@
 #
 # The supervisor starts the ETLTV slave through the same path, with
 # "+tv connect 127.0.0.1:<port>": the launcher hands that one straight to the
-# real server, so a TV start never touches the game server's files.
+# real server, so a TV start never touches the game server's files. While
+# FatBoss pk3s are in place it adds sv_pure 0 for the TV alone (why: there).
 #
 # When ./start replaces etlded itself (ETLDED_URL / ETLDED_REPO), that start
 # runs without FatBoss; the next start keeps the new binary as etlded.real and
@@ -51,9 +52,19 @@ cat > etlded.tmp <<LAUNCHER
 LAUNCHER
 cat >> etlded.tmp <<'LAUNCHER'
 # an ETLTV slave ("+tv connect ...") is a client of the game server: it needs
-# nothing from here and must not touch the files the game server is using
+# nothing from here and must not touch the files the game server is using.
+# It does take over the game server's pure list, where the cgame comes from the
+# zzz_fatboss pk3, so a pure TV drops every spectator without FatBoss as
+# "Unpure client detected": a stream or capture client, anybody who does not
+# download. While FatBoss pk3s are in place the TV gets sv_pure 0 (last, so
+# it wins): spectators without the pack watch with the stock cgame, those with
+# it keep FatBoss. The game server stays pure, so players still need FatBoss.
 case " $* " in
-    *" +tv "*) exec /legacy/server/etlded.real "$@" ;;
+    *" +tv "*)
+        for f in /legacy/server/legacy/zzz_fatboss*.pk3; do
+            [ -f "$f" ] && exec /legacy/server/etlded.real "$@" +set sv_pure 0
+        done
+        exec /legacy/server/etlded.real "$@" ;;
 esac
 FB=/fatboss
 LEGACY=/legacy/server/legacy
