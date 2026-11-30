@@ -1316,6 +1316,56 @@ static signed char  fbLookGlow[FB_SKIN_THEMES][FB_SKIN_TEXTURES];               
 static unsigned int fbLookMade[FB_LOOK_MADE];                                       ///< hashes of the built names
 static int          fbLookMadeCount;
 
+/*
+ * fb_showskins (b29): whose FatBoss looks this player sees. 1 (the default) everybody's, 2 only his own, 3 his own
+ * and his team's, 0 nobody's, not even his own. Hidden: weapon skins with their stickers and StatTrak display,
+ * graffiti and the punishment prop; the spray's sound stays, so nobody loses what it tells. In 0 and 2 the others'
+ * skin textures do not even load (3 loads everybody's: teams change during a map). Archived; hiding is at once,
+ * skins that come into view load when skins may load (fb_loadskins in the warmup, the intermission, the next map).
+ * Only this player's screen: the server and the other players see no difference. (fb_skins is the command that
+ * lists who wears what.)
+ */
+static vmCvar_t fb_showskins;
+static int      fbShowMode = 1;
+
+static int CG_FatBoss_ShowModeOf(int value)
+{
+	return value >= 0 && value <= 3 ? value : 1;
+}
+
+/**
+ * @brief Whether this player sees clientNum's FatBoss looks (fb_showskins).
+ */
+static qboolean CG_FatBoss_Shows(int clientNum)
+{
+	team_t team;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return qfalse;
+	}
+	switch (fbShowMode)
+	{
+	case 0:
+		return qfalse;
+	case 2:
+		return clientNum == cg.clientNum;
+	case 3:
+		team = cgs.clientinfo[cg.clientNum].team;
+		return clientNum == cg.clientNum || ((team == TEAM_AXIS || team == TEAM_ALLIES) && cgs.clientinfo[clientNum].team == team);
+	default:
+		return qtrue;
+	}
+}
+
+/**
+ * @brief Whether clientNum's skin textures load here at all: not the ones fb_showskins 0 or 2 never shows.
+ */
+static qboolean CG_FatBoss_LoadsFor(int clientNum)
+{
+	return fbShowMode == 1 || fbShowMode == 3 || (fbShowMode == 2 && clientNum == cg.clientNum);
+}
+
 /// the piece CG_FatBoss_WeaponSkin dressed last: CG_FatBoss_WeaponExtras adds its decals right after
 static struct
 {
@@ -1716,6 +1766,11 @@ void CG_FatBoss_WeaponSkin(refEntity_t *re, int clientNum, int weaponNum, int vi
 	{
 		return;
 	}
+	// fb_showskins: a stock gun, without stickers or StatTrak display either
+	if (!CG_FatBoss_Shows(clientNum))
+	{
+		return;
+	}
 	row = fbSkinRow[weaponNum][view][part + 1];
 	if (!row)
 	{
@@ -2088,7 +2143,8 @@ static void CG_FatBoss_ApplyReady(void)
 
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		if (!fbSkinPending[i])
+		// one fb_showskins never shows keeps waiting: nothing of it loads
+		if (!fbSkinPending[i] || !CG_FatBoss_LoadsFor(i))
 		{
 			continue;
 		}
@@ -2127,15 +2183,24 @@ void CG_FatBoss_LoadSkins(void)
 	{
 		CG_FatBoss_ReadProp(i);
 		CG_FatBoss_ReadLoadout(i, fbSkinWanted[i], fbSkinWearWanted[i], fbStattrakWanted[i], fbStickersWanted[i], design, sizeof(design));
+		fbSkinPending[i] = qfalse;
 		for (s = 0; s < FB_SKIN_SLOTS; s++)
 		{
-			textures            += CG_FatBoss_LoadSlot(i, s, fbSkinWanted[i][s] - 1, qfalse);
-			fbSkinLoadout[i][s]  = fbSkinWanted[i][s];
-			fbSkinWear[i][s]     = fbSkinWearWanted[i][s];
-			fbStattrak[i][s]     = fbStattrakWanted[i][s];
+			if (CG_FatBoss_LoadsFor(i))
+			{
+				textures           += CG_FatBoss_LoadSlot(i, s, fbSkinWanted[i][s] - 1, qfalse);
+				fbSkinLoadout[i][s] = fbSkinWanted[i][s];
+			}
+			else
+			{
+				// fb_showskins 0 or 2 never shows it: stock until it comes into view and loads
+				fbSkinLoadout[i][s] = 0;
+				fbSkinPending[i]   |= fbSkinWanted[i][s] != 0;
+			}
+			fbSkinWear[i][s] = fbSkinWearWanted[i][s];
+			fbStattrak[i][s] = fbStattrakWanted[i][s];
 			Com_Memcpy(fbStickers[i][s], fbStickersWanted[i][s], sizeof(fbStickers[i][s]));
 		}
-		fbSkinPending[i] = qfalse;
 	}
 	// every design, not only the ones worn now: a graffiti somebody picks during the map must not load
 	// (and stall the game) the first time it is sprayed; they are small, and the stickers' icons too. The
@@ -2192,7 +2257,7 @@ static void CG_FatBoss_SkinPump(void)
 	}
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		if (!fbSkinPending[i])
+		if (!fbSkinPending[i] || !CG_FatBoss_LoadsFor(i))
 		{
 			continue;
 		}
@@ -2222,7 +2287,7 @@ void CG_FatBoss_LoadPending_f(void)
 	}
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		for (s = 0; fbSkinPending[i] && s < FB_SKIN_SLOTS; s++)
+		for (s = 0; fbSkinPending[i] && CG_FatBoss_LoadsFor(i) && s < FB_SKIN_SLOTS; s++)
 		{
 			textures += CG_FatBoss_LoadSlot(i, s, fbSkinWanted[i][s] - 1, qfalse);
 		}
@@ -2383,6 +2448,34 @@ qboolean CG_FatBoss_ServerCommand(const char *cmd)
 	return qfalse;
 }
 
+/**
+ * @brief fb_showskins changed: hiding is at once (the drawing asks); skins that come into view show at once when
+ * their textures are loaded, else they wait like a new look.
+ */
+static void CG_FatBoss_ShowUpdate(void)
+{
+	static const char *what[4] = { "nobody's", "everybody's", "only yours", "yours and your team's" };
+	int               mode, i, s, waiting = 0;
+
+	trap_Cvar_Update(&fb_showskins);
+	mode = CG_FatBoss_ShowModeOf(fb_showskins.integer);
+	if (mode == fbShowMode)
+	{
+		return;
+	}
+	fbShowMode = mode;
+	CG_FatBoss_ApplyReady();
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		for (s = 0; fbSkinPending[i] && CG_FatBoss_LoadsFor(i) && s < FB_SKIN_SLOTS; s++)
+		{
+			waiting += fbSkinLoadout[i][s] != fbSkinWanted[i][s];
+		}
+	}
+	CG_Printf("FatBoss: skins, graffiti and props shown: %s%s\n", what[mode],
+	          waiting ? " - skins not loaded yet show from the next round (fb_loadskins loads them in the warmup)" : "");
+}
+
 void CG_FatBoss_AddSprays(void)
 {
 	int i, j, k;
@@ -2394,9 +2487,11 @@ void CG_FatBoss_AddSprays(void)
 	}
 	CG_FatBoss_SkinPump();
 	CG_FatBoss_ShineUpdate();
+	CG_FatBoss_ShowUpdate();
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
-		if (!fbSprays[i].active)
+		// fb_showskins hides the graffiti (its sound played when it was sprayed)
+		if (!fbSprays[i].active || !CG_FatBoss_Shows(i))
 		{
 			continue;
 		}
@@ -3560,7 +3655,8 @@ void CG_FatBoss_AddHelmetProp(centity_t *cent, const refEntity_t *hat)
 	vec3_t      mins, maxs, top, axis[3], up, fwd, left;
 	float       lean, side, idle, height;
 
-	if (client < 0 || client >= MAX_CLIENTS || !fbProp[client] || !fbPropModel || !fbPropSpring || !hat->hModel)
+	if (client < 0 || client >= MAX_CLIENTS || !fbProp[client] || !fbPropModel || !fbPropSpring || !hat->hModel
+	    || !CG_FatBoss_Shows(client))
 	{
 		return;
 	}
@@ -4211,6 +4307,9 @@ void CG_FatBoss_Init(void)
 	fbPropWasAlive    = qfalse;
 	trap_Cvar_Register(&fb_shine, "fb_shine", "1", CVAR_ARCHIVE);
 	CG_FatBoss_LookSetup();
+	// before CG_FatBoss_LoadSkins: it loads nothing fb_showskins never shows
+	trap_Cvar_Register(&fb_showskins, "fb_showskins", "1", CVAR_ARCHIVE);
+	fbShowMode = CG_FatBoss_ShowModeOf(fb_showskins.integer);
 	// the ESC menu's "FatBoss Arsenal" button shows while this is 1 (CG_FatBoss_Shutdown puts it back)
 	trap_Cvar_Register(&fb_arsenal, "fb_arsenal", "0", CVAR_TEMP);
 	trap_Cvar_Set("fb_arsenal", "1");
