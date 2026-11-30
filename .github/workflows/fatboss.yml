@@ -85,7 +85,9 @@ jobs:
           if-no-files-found: error
 
   osx:
-    runs-on: macos-15
+    # Intel: GitHub's macOS arm64 runners were out of capacity (b28 waited three times and was cancelled).
+    # The build is universal (x86_64 and arm64) on either.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
