@@ -1292,23 +1292,19 @@ static qhandle_t fbDecalDigits[10];
 static int fbDecalHostOf[WP_NUM_WEAPONS][W_NUM_TYPES][W_MAX_PARTS + 1];            ///< fbDecalHosts index + 1
 
 /*
- * One look at every player's settings (b28). Every loaded skin shader is remapped to one built here
- * (trap_R_LoadDynamicShader) from the same images and stages, with these differences:
+ * The skins at every player's brightness settings (b28). Every loaded skin shader is remapped to one built here
+ * (trap_R_LoadDynamicShader) from the same images and the same lit stages, with these differences:
  *  - r_intensity: the renderer multiplies every mipmapped texture by it when it loads and clips at white
- *    (tr_image.c), so a light skin (princess_mode, pearl) went white at 1.5. Every stage divides by it again;
- *    only texels the load already clipped stay flat.
- *  - light: half of the skin's colour is fixed, half follows the light on it (rgbGen lightingDiffuse, scaled with
- *    alphaGen const), so the map's light and r_mapOverBrightBits change it far less. In full light that is the
- *    look the skin was built with.
+ *    (tr_image.c), so a light skin (princess_mode, pearl) went white at 1.5, and stood out in the dark. Each
+ *    stage divides by it again (a multiply after the shine, alphaGen const on the skin); only texels the load
+ *    already clipped stay flat. The light on the gun is the map's, as on every other model: a skin is never
+ *    brighter than the gun it is on would be, in the dark or anywhere.
  *  - fb_shine is the strength of the moving shine alone (the studio image, tcGen environment, masked by the
  *    gloss map): 1 (the default) as built, 0.5 half, 0 a still one of the studio image's mean brightness, so the
  *    skin keeps its overall shade. Archived, and it changes at once.
- *  - overbright (r_overBrightBits): the fixed colours follow the renderer's identityLight, like its own.
- * A built shader's name carries its numbers, so another fb_shine builds new ones and remaps the loaded skins.
+ * At r_intensity 1 and fb_shine 1 the stages are the skin's own. A built shader's name carries its numbers, so
+ * another fb_shine builds new ones and remaps the loaded skins.
  */
-#define FB_LOOK_FIXED 0.5f      ///< share of the skin's colour that is always there
-#define FB_LOOK_LIT   0.5f      ///< share that follows the light on it (all of it in full light)
-#define FB_LOOK_WEAR  0.8f      ///< the wear scratches' brightness
 #define FB_LOOK_MADE  512       ///< built shaders a cgame remembers (a name built twice only warns)
 static const float fbStudioMean[3] = { 0.195f, 0.199f, 0.204f };                    ///< studio.jpg's mean (build_flat.py)
 
@@ -1530,32 +1526,44 @@ static void CG_FatBoss_ShineOne(int theme, int tex, int res)
 
 	if (!CG_FatBoss_LookMade(look))
 	{
-		// the shine: the gloss map times the moving studio image, or times its still mean (both loaded times in)
+		float mul = fbLookShine > 0 ? shine / (in * in) : 1.f / in;  // the gloss and studio images both loaded times in
+
+		// the shine: the lit gloss map times the moving studio image, or times its still mean
+		Com_sprintf(text, sizeof(text),
+		            "%s\n{\n\tnopicmip\n\tnocompress\n\t{\n\t\tmap %s_gloss.jpg\n\t\trgbGen lightingDiffuse\n\t}\n", look, base);
 		if (fbLookShine > 0)
 		{
-			Com_sprintf(text, sizeof(text),
-			            "%s\n{\n\tnopicmip\n\tnocompress\n"
-			            "\t{\n\t\tmap %s_gloss.jpg\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n"
-			            "\t{\n\t\tmap models/fatboss/skins/studio.jpg\n\t\ttcGen environment\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n",
-			            look, base, shine * k / (in * in), shine * k / (in * in), shine * k / (in * in));
+			Q_strcat(text, sizeof(text),
+			         "\t{\n\t\tmap models/fatboss/skins/studio.jpg\n\t\ttcGen environment\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n");
 		}
 		else
 		{
-			Com_sprintf(text, sizeof(text),
-			            "%s\n{\n\tnopicmip\n\tnocompress\n"
-			            "\t{\n\t\tmap %s_gloss.jpg\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n",
-			            look, base, fbStudioMean[0] * k / in, fbStudioMean[1] * k / in, fbStudioMean[2] * k / in);
+			Q_strcat(text, sizeof(text),
+			         va("\t{\n\t\tmap $whiteimage\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n",
+			            fbStudioMean[0], fbStudioMean[1], fbStudioMean[2]));
 		}
-		// the skin: a fixed part and a part that follows the light; then the wear scratches over it
+		if (mul < 0.999f)
+		{
+			Q_strcat(text, sizeof(text),
+			         va("\t{\n\t\tmap $whiteimage\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t\tblendFunc GL_DST_COLOR GL_ZERO\n\t}\n",
+			            mul, mul, mul));
+		}
+		// the lit skin over it, divided by r_intensity; then the wear scratches, lit like the skin's own
+		if (in > 1.001f)
+		{
+			Q_strcat(text, sizeof(text),
+			         va("\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_SRC_ALPHA GL_ONE\n\t\trgbGen lightingDiffuse\n\t\talphaGen const %.4f\n\t}\n",
+			            base, res_name, 1.f / in));
+		}
+		else
+		{
+			Q_strcat(text, sizeof(text),
+			         va("\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen lightingDiffuse\n\t}\n", base, res_name));
+		}
 		Q_strcat(text, sizeof(text),
-		         va("\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_ONE GL_ONE\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n"
-		            "\t{\n\t\tmap %s_%s.jpg\n\t\tblendFunc GL_SRC_ALPHA GL_ONE\n\t\trgbGen lightingDiffuse\n\t\talphaGen const %.4f\n\t}\n",
-		            base, res_name, FB_LOOK_FIXED * k / in, FB_LOOK_FIXED * k / in, FB_LOOK_FIXED * k / in,
-		            base, res_name, FB_LOOK_LIT / in));
-		Q_strcat(text, sizeof(text),
-		         va("\t{\n\t\tmap fbs/wear/%s.png\n\t\talphaFunc GE128\n\t\talphaGen entity\n\t\trgbGen const ( %.4f %.4f %.4f )\n\t}\n",
-		            fbSkinTexNames[tex], FB_LOOK_WEAR * k / in, FB_LOOK_WEAR * k / in, FB_LOOK_WEAR * k / in));
-		// the glow some 4k skins have (cyber, neon, plasma)
+		         va("\t{\n\t\tmap fbs/wear/%s.png\n\t\talphaFunc GE128\n\t\talphaGen entity\n\t\trgbGen lightingDiffuse\n\t}\n",
+		            fbSkinTexNames[tex]));
+		// the glow some 4k skins have (cyber, neon, plasma): unlit, as their own shader has it
 		if (res == FB_RES_4K && fbLookGlow[theme][tex] > 0)
 		{
 			Q_strcat(text, sizeof(text),
